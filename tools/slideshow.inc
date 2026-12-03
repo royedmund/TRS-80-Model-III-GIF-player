@@ -16,11 +16,11 @@ slide_init:
     ld (slide_index),a
     ld (slide_open),a
     out ($e8),a
-    ld a,$ee
+    ld a,$ff
     out ($e9),a
     ld a,$6f
     out ($ea),a
-    ld a,$f5                 ; private stop token, slideshow Nano ONLY
+    ld a,$f4                 ; close stale live session if present
     call slide_tx
     xor a
     out ($c4),a
@@ -263,9 +263,7 @@ slide_ymax_ok:
     ld (slide_pan_clock),a
     ld hl,0
     ld (slide_elapsed),hl
-    ld a,$f4
-    call slide_tx
-    jp c,slide_fail
+    call slide_music_start
     ld a,1
     ld (slide_started),a
     ei
@@ -287,6 +285,7 @@ slide_poll:
     ld hl,(slide_elapsed)
     add hl,bc
     ld (slide_elapsed),hl
+    call slide_music_tick
     ld a,(slide_phase)
     cp 3
     jr z,slide_duration
@@ -308,8 +307,7 @@ slide_duration:
     sbc hl,de
     jr c,slide_poll
     di
-    ld a,$f5
-    call slide_tx
+    call slide_music_stop
     ld a,(slide_index)
     inc a
     ld b,a
@@ -384,6 +382,125 @@ slide_break:
     and 1
     jp nz,os_exit
     ret
+
+; Original eight-bar piano phrase from project soundtrack.
+; All timing now local; no application-specific firmware.
+slide_music_start:
+    ld a,$58
+    call slide_tx
+    ret c
+    ld a,$c0
+    call slide_tx
+    ret c
+    xor a
+    call slide_tx
+    ret c
+    xor a
+    ld (music_clock),a
+    ld (music_old),a
+    ld (music_bass),a
+    ld a,1
+    ld (music_on),a
+    jp slide_music_step
+
+slide_music_stop:
+    xor a
+    ld (music_on),a
+    ld a,$f4
+    jp slide_tx
+
+; C elapsed LDOS ticks, preserve registers used by pan logic.
+slide_music_tick:
+    push af
+    push bc
+    push de
+    push hl
+    ld a,(music_on)
+    or a
+    jr z,music_tick_done
+    ld a,(music_clock)
+    add a,c
+    jr c,music_tick_due
+    cp (slide_hz*5+6)/12
+    jr nc,music_tick_due
+    ld (music_clock),a
+    jr music_tick_done
+music_tick_due:
+    xor a
+    ld (music_clock),a
+    call slide_music_step
+music_tick_done:
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ret
+
+slide_music_step:
+    ld a,(music_old)
+    call music_note_off
+    ld a,(music_index)
+    and 7
+    jr nz,music_treble
+    ld a,(music_bass)
+    call music_note_off
+    ld a,(music_index)
+    srl a
+    srl a
+    srl a
+    ld e,a
+    ld d,0
+    ld hl,music_basses
+    add hl,de
+    ld a,(hl)
+    ld (music_bass),a
+    ld b,43
+    call music_note_on
+music_treble:
+    ld a,(music_index)
+    ld e,a
+    ld d,0
+    ld hl,music_notes
+    add hl,de
+    ld a,(hl)
+    ld (music_old),a
+    ld b,48
+    call music_note_on
+    ld a,(music_index)
+    inc a
+    and 63
+    ld (music_index),a
+    ret
+
+music_note_off:
+    or a
+    ret z
+    ld b,0
+music_note_on:
+    ld c,a
+    ld a,$90
+    call slide_tx
+    ret c
+    ld a,c
+    call slide_tx
+    ret c
+    ld a,b
+    jp slide_tx
+music_on: db 0
+music_clock: db 0
+music_index: db 0
+music_old: db 0
+music_bass: db 0
+music_basses: db 48,52,45,53,50,43,53,48
+music_notes:
+    db 60,64,67,71,76,74,72,67
+    db 59,64,67,74,76,79,76,71
+    db 57,60,64,67,72,76,74,69
+    db 60,65,69,72,77,76,72,69
+    db 57,62,65,69,74,72,69,65
+    db 59,62,67,69,71,74,76,74
+    db 60,65,69,72,76,77,76,72
+    db 60,64,67,69,72,76,74,72
 
 ; Preserve BC and DE/HL, use bounded UART polling.
 slide_tx:

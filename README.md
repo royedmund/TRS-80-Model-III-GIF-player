@@ -59,16 +59,7 @@ George's character graphics driver halves source height; a 128 × 96 source fill
 
 ## Yamaha EMT-10 soundtrack
 
-Reuse the existing [TRS-80 RS-232-to-MIDI interface](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out). Flash [GIFMUSIC.ino](firmware/GIFMUSIC/GIFMUSIC.ino) to the classic ATmega328P Arduino Nano. Disconnect MIDI during upload/reset.
-
-- MAX3232 logic output to Nano D10 at 9600 baud, 8N1.
-- Nano D1 MIDI TX at 31250 baud; D11 unused.
-- F4/F5 are private serial start/stop commands, not MIDI bytes.
-- Original eight-bar 72 BPM piano composition, EMT-10 native program 0, channel 1.
-- Flash-resident MIDI event sequence; the Nano sequences music independently of screen redraws.
-- 50-second watchdog silences notes if the host fails.
-
-This is dedicated firmware, not compatible with the existing MIDISD transport. Restore the regular MIDI player firmware when using MIDISD.
+Use the [central Pico 2 interface](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/Pico2/OTG) and [shared v0.4 live MIDI protocol](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/INTERFACE.md). Build Visual at 19200 baud. The original eight-bar piano melody is now sequenced by the slideshow's LDOS tick loop, using channel 1, program 0. It opens live mode with 58h and closes with F4h before decode/exit. Rendering stalls may delay notes; no separate microcontroller sketch is required. No automatic GM reset in live mode. This migration is source-only and not yet assembled or tested.
 
 ## Source layout
 
@@ -78,7 +69,6 @@ This is dedicated firmware, not compatible with the existing MIDISD transport. R
 | [tools/slideshow.inc](tools/slideshow.inc) | Z80 FreHD directory scanning, image sequencing, panning, timer and UART control |
 | [tools/prepare_images.py](tools/prepare_images.py) | PC-side image preparation |
 | [tools/test_pan.py](tools/test_pan.py) | Host model of panning coverage |
-| [firmware/GIFMUSIC/GIFMUSIC.ino](firmware/GIFMUSIC/GIFMUSIC.ino) | Independent EMT-10 MIDI sequencer |
 | [tools/import_upstream.py](tools/import_upstream.py) | Optional unchanged upstream import |
 
 ## Verification and next steps
@@ -87,11 +77,11 @@ This is dedicated firmware, not compatible with the existing MIDISD transport. R
 - [x] Local source patch anchors applied successfully.
 - [x] Host-model viewport coverage passed for 1,024 canvas sizes.
 - [ ] Assemble GIFSHOW/CMD with zmac.
-- [ ] Compile Nano firmware with the AVR toolchain.
+- [ ] Validate shared Pico 2 live MIDI transport.
 - [ ] Test repeated decoding, timing, panning, error handling and BREAK in trs80gp.
 - [ ] Test on actual Model III / FreHD / EMT-10 hardware.
 
-Run the host test with `python tools/test_pan.py`. It models viewport coverage, not Z80 execution. No zmac, trs80gp or AVR toolchain was available for this prototype; assembly, UART/FreHD operation and audio remain unverified.
+Run the host test with `python tools/test_pan.py`. It models viewport coverage, not Z80 execution. No zmac or trs80gp was available for this prototype; assembly, UART/FreHD operation and audio remain unverified.
 
 ## Attribution and licensing
 
